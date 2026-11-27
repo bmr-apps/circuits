@@ -734,9 +734,10 @@ export class View3D {
     const box3 = new THREE.Box3();
     for (const part of c.parts) {
       const def = part.type === 'board' ? boardDef(part.board) : PARTS[part.type];
-      const half = (def?.h || 60) / SCALE / 2;
-      box3.expandByPoint(new THREE.Vector3(wx(part.x), 0.4, wz(part.y) - half));
-      box3.expandByPoint(new THREE.Vector3(wx(part.x), 0.4, wz(part.y) + half));
+      const hw = (def?.w || 60) / SCALE / 2;
+      const hh = (def?.h || 60) / SCALE / 2;
+      box3.expandByPoint(new THREE.Vector3(wx(part.x) - hw, 0.3, wz(part.y) - hh));
+      box3.expandByPoint(new THREE.Vector3(wx(part.x) + hw, 0.3, wz(part.y) + hh));
     }
     if (box3.isEmpty()) box3.set(new THREE.Vector3(-2, 0, -2), new THREE.Vector3(2, 0, 2));
     const center = box3.getCenter(new THREE.Vector3());
@@ -744,11 +745,11 @@ export class View3D {
     const aspect = this.camera.aspect > 0 ? this.camera.aspect : 1.6;
     const tanV = Math.tan((this.camera.fov * Math.PI) / 360);
     const tanH = tanV * aspect;
-    const needH = (size.x / 2 + 1.4) / tanH;
-    const needV = (size.z * 0.72 + 1.7) / tanV;
-    const dist = Math.min(30, Math.max(4.6, Math.max(needH, needV) * 1.08));
-    this.controls.target.set(center.x, 0.55, center.z);
-    this.camera.position.set(center.x + dist * 0.1, dist * 0.68, center.z + dist * 0.88);
+    const needH = (size.x / 2 + 1.8) / tanH;
+    const needV = (size.z / 2 + 2.2) / tanV;
+    const dist = Math.min(34, Math.max(5, Math.max(needH, needV) * 1.12));
+    this.controls.target.set(center.x, 0.5, center.z);
+    this.camera.position.set(center.x + dist * 0.06, dist * 0.86, center.z + dist * 0.78);
     this.camera.lookAt(this.controls.target);
     this.controls.update();
   }
