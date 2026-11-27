@@ -26,7 +26,7 @@
   </a>
   <div class="brand">
     <b data-app-name>별무리 전자 공학 디자이너</b>
-    <small>회로 시뮬레이션 · 아두이노 / ESP32</small>
+    <small>3D 실험실 · 회로 시뮬레이션 · 아두이노 / ESP32</small>
   </div>
   <div class="top-right">
     <span class="who" id="who" hidden></span>
@@ -38,6 +38,12 @@
 </header>
 
 <div class="toolbar" role="toolbar" aria-label="회로 도구">
+  <div class="tb-group" role="group" aria-label="수업 모드">
+    <span class="tb-label">모드</span>
+    <button type="button" class="chip on" data-mode="lesson" aria-pressed="true">기초 수업</button>
+    <button type="button" class="chip" data-mode="free" aria-pressed="false">자유 설계</button>
+  </div>
+  <div class="tb-sep" aria-hidden="true"></div>
   <div class="tb-group" role="group" aria-label="보드 고르기">
     <span class="tb-label">보드</span>
     <button type="button" class="chip on" data-board="uno" aria-pressed="true">Arduino Uno R3</button>
@@ -69,40 +75,73 @@
     <div class="palette" id="palette" role="group" aria-label="부품 넣기"></div>
     <div class="canvas-box">
       <svg id="canvas" class="canvas" viewBox="0 0 1000 640" role="application" aria-label="회로 작업 공간" tabindex="0"></svg>
-      <div class="canvas-tools">
+      <div class="lab3d" id="lab3d" role="application" aria-label="3D 실험실" hidden>
+        <canvas id="three-canvas"></canvas>
+      </div>
+
+      <div class="canvas-top">
+        <div class="view-switch" role="group" aria-label="보기 방식">
+          <button type="button" class="vsw on" data-view="3d" aria-pressed="true">3D 실험실</button>
+          <button type="button" class="vsw" data-view="2d" aria-pressed="false">2D 배선</button>
+        </div>
+        <div class="board-badge" id="board-badge">Arduino Uno R3</div>
+      </div>
+
+      <div class="canvas-tools" id="canvas-tools">
         <button type="button" class="tool" id="tool-rotate" title="선택한 부품 돌리기 (R)" aria-label="부품 돌리기">⟳</button>
         <button type="button" class="tool" id="tool-delete" title="선택한 것 지우기 (Delete)" aria-label="선택한 것 지우기">✕</button>
         <button type="button" class="tool" id="tool-undo" title="되돌리기 (Ctrl+Z)" aria-label="되돌리기">↶</button>
         <button type="button" class="tool" id="tool-fit" title="화면 맞추기" aria-label="화면 맞추기">⤢</button>
       </div>
+
+      <div class="lab3d-tools" id="lab3d-tools" hidden>
+        <button type="button" class="tool" data-cam="rotL" title="왼쪽으로 돌리기" aria-label="왼쪽으로 돌리기">↺</button>
+        <button type="button" class="tool" data-cam="rotR" title="오른쪽으로 돌리기" aria-label="오른쪽으로 돌리기">↻</button>
+        <button type="button" class="tool" data-cam="zoomIn" title="확대" aria-label="확대">＋</button>
+        <button type="button" class="tool" data-cam="zoomOut" title="축소" aria-label="축소">−</button>
+        <button type="button" class="tool wide" data-cam="top" title="위에서 보기" aria-label="위에서 보기">위에서</button>
+        <button type="button" class="tool wide" data-cam="reset" title="시점 초기화" aria-label="시점 초기화">초기화</button>
+      </div>
+
       <div class="hint" id="hint" hidden></div>
-      <div class="board-badge" id="board-badge">Arduino Uno R3</div>
       <div class="part-panel" id="part-panel" hidden></div>
     </div>
   </section>
 
   <section class="side" aria-label="코드와 시리얼">
-    <div class="tabs" role="tablist" aria-label="코드 보기">
-      <button type="button" class="tab on" id="tab-code" role="tab" aria-selected="true" data-tab="code">코드</button>
-      <button type="button" class="tab" id="tab-blocks" role="tab" aria-selected="false" data-tab="blocks">블록</button>
-      <span class="tabs-note" id="tabs-note">블록으로 조립하면 코드가 자동으로 만들어져요</span>
-    </div>
-
-    <div class="panel code-panel" id="code-panel" role="tabpanel" aria-labelledby="tab-code">
-      <div class="code-head">
-        <span class="lang-chip" id="lang-chip">Arduino C++</span>
-        <span class="code-note" id="code-note"></span>
-        <button type="button" class="mini" id="btn-sync">블록에서 코드 만들기</button>
+    <div class="side-main">
+      <div class="tabs" id="code-tabs" role="tablist" aria-label="코드 보기">
+        <button type="button" class="tab on" id="tab-code" role="tab" aria-selected="true" data-tab="code">코드</button>
+        <button type="button" class="tab" id="tab-blocks" role="tab" aria-selected="false" data-tab="blocks">블록</button>
+        <span class="tabs-note" id="tabs-note">블록으로 조립하면 코드가 자동으로 만들어져요</span>
       </div>
-      <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="코드 편집기"></textarea>
-    </div>
 
-    <div class="panel blocks-panel" id="blocks-panel" role="tabpanel" aria-labelledby="tab-blocks" hidden>
-      <div class="blocks-head">
-        <span class="lang-chip" id="blocks-lang">Arduino C++</span>
-        <span class="blocks-help">블록을 눌러 추가하고, 끌어서 옮겨요</span>
+      <div class="panel code-panel" id="code-panel" role="tabpanel" aria-labelledby="tab-code">
+        <div class="code-head">
+          <span class="lang-chip" id="lang-chip">Arduino C++</span>
+          <span class="code-note" id="code-note"></span>
+          <button type="button" class="mini" id="btn-sync">블록에서 코드 만들기</button>
+        </div>
+        <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="코드 편집기"></textarea>
       </div>
-      <div class="blocks-body" id="blocks-body"></div>
+
+      <div class="panel blocks-panel" id="blocks-panel" role="tabpanel" aria-labelledby="tab-blocks" hidden>
+        <div class="blocks-head">
+          <span class="lang-chip" id="blocks-lang">Arduino C++</span>
+          <span class="blocks-help">블록을 눌러 추가하고, 끌어서 옮겨요</span>
+        </div>
+        <div class="blocks-body" id="blocks-body"></div>
+      </div>
+
+      <section class="lesson-panel" id="lesson-panel" aria-label="기초 수업" hidden>
+        <div class="tabs lesson-tabs" role="tablist" aria-label="레슨 내용">
+          <button type="button" class="tab on" role="tab" aria-selected="true" data-ltab="overview">개요</button>
+          <button type="button" class="tab" role="tab" aria-selected="false" data-ltab="parts">부품</button>
+          <button type="button" class="tab" role="tab" aria-selected="false" data-ltab="schematic">회로도</button>
+          <button type="button" class="tab" role="tab" aria-selected="false" data-ltab="formula">수식</button>
+        </div>
+        <div class="lesson-body" id="lesson-body"></div>
+      </section>
     </div>
 
     <section class="serial" aria-label="시리얼 모니터">
@@ -120,9 +159,16 @@
   </section>
 </main>
 
+<div class="lesson-bar" id="lesson-bar" role="region" aria-label="기초 수업 레슨" hidden>
+  <button type="button" class="lb-nav" data-lstep="-1" aria-label="이전 레슨">‹</button>
+  <div class="lb-chips" id="lb-chips"></div>
+  <button type="button" class="lb-nav" data-lstep="1" aria-label="다음 레슨">›</button>
+  <span class="lb-now" id="lb-now"></span>
+</div>
+
 <footer class="foot">
   <span>별무리 전자 공학 디자이너 · <a href="https://apps.bmrschool.net/">BMR APPS</a></span>
-  <span class="foot-note">브라우저 안에서 회로를 그리고, 코드를 실행해 보세요.</span>
+  <span class="foot-note">브라우저 안에서 회로를 그리고, 3D 실험실에서 전류를 확인하세요.</span>
 </footer>
 
 <!-- 예제 회로 -->

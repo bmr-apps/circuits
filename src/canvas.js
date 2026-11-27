@@ -1,7 +1,7 @@
 // 회로 캔버스 — SVG 그리기와 손짓(끌기·돌리기·전선 잇기·지우기)
 import { BOARDS, boardDef } from './boards.js';
 import { PARTS } from './parts.js';
-import { pinWorld, pinsOf, partById } from './circuit.js';
+import { pinWorld, pinsOf, partById, netMap } from './circuit.js';
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const n = (v) => Math.round(v * 100) / 100;
@@ -54,6 +54,8 @@ export class Canvas {
     const c = this.c;
     if (!c) return;
     const st = this.state;
+    const an = this.opts.getAnalysis ? this.opts.getAnalysis() : null;
+    const nm = an ? netMap(c) : null;
     const out = [];
     out.push(`<defs>
       <pattern id="circuits-grid" width="20" height="20" patternUnits="userSpaceOnUse">
@@ -71,9 +73,20 @@ export class Canvas {
       if (!pa || !pb) continue;
       const path = wirePath(pa, pb);
       const sel = this.sel?.kind === 'wire' && this.sel.id === w.id;
+      let flow = '';
+      if (nm && an.liveNets?.size) {
+        const ra = nm.find(nm.key(a.id, w.from.pin));
+        const rb = nm.find(nm.key(b.id, w.to.pin));
+        if (an.liveNets.has(ra) || an.liveNets.has(rb)) {
+          const oa = an.order?.get(ra), ob = an.order?.get(rb);
+          const rev = oa != null && ob != null && oa > ob;
+          flow = `<path class="wire-flow${rev ? ' rev' : ''}" d="${path}"/>`;
+        }
+      }
       out.push(`<g class="wire-g" data-wire="${esc(w.id)}">
         <path class="wire-hit" d="${path}"/>
         <path class="wire${sel ? ' sel' : ''}" d="${path}" stroke="${esc(w.color)}" stroke-width="${sel ? 4.5 : 3.2}" fill="none" stroke-linecap="round"/>
+        ${flow}
       </g>`);
     }
     out.push('</g>');
@@ -100,6 +113,23 @@ export class Canvas {
       </g>`);
     }
     out.push('</g>');
+
+    // 전압·전류 수치 배지
+    if (an) {
+      out.push('<g class="badges" pointer-events="none">');
+      for (const part of c.parts) {
+        if (part.type === 'board') continue;
+        const text = badgeText(part, an);
+        if (!text) continue;
+        const def = PARTS[part.type];
+        const h = def?.h || 50;
+        const x = part.x, y = part.y - h / 2 - 11;
+        const bw = text.length * 6.6 + 12;
+        out.push(`<g class="badge"><rect x="${n(x - bw / 2)}" y="${n(y - 11)}" width="${n(bw)}" height="17"/>` +
+          `<text x="${n(x)}" y="${n(y + 1.5)}" text-anchor="middle">${esc(text)}</text></g>`);
+      }
+      out.push('</g>');
+    }
 
     // 잇는 중인 선
     if (this.wireFrom && this.pointer) {
@@ -198,6 +228,10 @@ export class Canvas {
         part.props.pressed = !part.props.pressed;
         this.opts.onToggleButton?.(part);
       }
+      if (part && d.moved < 6 && part.type === 'switch') {
+        part.props.on = !part.props.on;
+        this.opts.onToggleButton?.(part);
+      }
       if (d.moved > 0) this.opts.onEdit?.('move');
       this.render();
     }
@@ -244,4 +278,22 @@ export function wirePath(a, b) {
 export function partBounds(part) {
   const def = part.type === 'board' ? boardDef(part.board) : PARTS[part.type];
   return { w: def?.w || 60, h: def?.h || 60 };
+}
+
+// 부품 옆에 붙는 수치 배지 — 전압·저항·전류
+export function badgeText(part, an) {
+  const I = an?.el?.get(part.id)?.I || 0;
+  const mA = I * 1000;
+  const mAtext = mA > 0.0002 ? (mA < 10 ? mA.toFixed(1) : mA.toFixed(0)) + ' mA' : null;
+  if (part.type === 'battery') return Number(part.props.voltage ?? 3) + ' V';
+  if (part.type === 'resistor') {
+    const v = Number(part.props.value) || 220;
+    return (v >= 1000 ? (v / 1000) + 'kΩ' : v + ' Ω') + (I > 0.0002 ? ' · ' + mAtext : '');
+  }
+  if (part.type === 'lamp' || part.type === 'led') return mAtext || '0 mA';
+  if (part.type === 'switch') return part.props.on ? '닫힘 · ON' : '열림 · OFF';
+  if (part.type === 'button') return part.props.pressed ? '눌림' : '열림';
+  if (part.type === 'buzzer') return I > 0.001 ? '♪ ' + mAtext : null;
+  if (part.type === 'soil') return Number(part.props.moisture ?? 40) + '%';
+  return null;
 }

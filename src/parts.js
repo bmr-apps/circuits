@@ -25,6 +25,72 @@ function partName(id) {
 }
 
 export const PARTS = {
+  battery: {
+    type: 'battery', name: '건전지', group: '기본',
+    w: 76, h: 52,
+    pins: [
+      { id: '-', label: '−', x: -34, y: 0, dx: -1, dy: 0 },
+      { id: '+', label: '+', x: 34, y: 0, dx: 1, dy: 0 },
+    ],
+    defaults: { voltage: 3 },
+    controls: [{ key: 'voltage', label: '전압', type: 'select', options: [['1.5', '1.5V'], ['3', '3V'], ['4.5', '4.5V'], ['5', '5V'], ['9', '9V']] }],
+    svg(p) {
+      const v = Number(p.voltage ?? 3);
+      return `
+        ${leg(-34, 0, -23, 0)}${leg(23, 0, 34, 0)}
+        <rect x="-23" y="-17" width="46" height="34" fill="#ffdc1a" stroke="#000" stroke-width="2.6"/>
+        <rect x="-23" y="-17" width="46" height="9" fill="#101010"/>
+        <rect x="-17" y="8" width="34" height="5" fill="#101010" opacity=".25"/>
+        <text x="0" y="3" text-anchor="middle" font-size="12" font-weight="900" fill="#101010">${n(v)}V</text>
+        <text x="29" y="-8" text-anchor="middle" font-size="10" font-weight="900" fill="#e0342b">+</text>
+        <text x="-29" y="-8" text-anchor="middle" font-size="11" font-weight="900" fill="#333">−</text>`;
+    },
+  },
+
+  switch: {
+    type: 'switch', name: '스위치', group: '기본',
+    w: 64, h: 42,
+    pins: [
+      { id: '1', label: '1', x: -28, y: 0, dx: -1, dy: 0 },
+      { id: '2', label: '2', x: 28, y: 0, dx: 1, dy: 0 },
+    ],
+    defaults: { on: false },
+    controls: [{ key: 'on', label: '접점', type: 'select', options: [['true', '닫힘 (전류 흐름)'], ['false', '열림 (끊김)']] }],
+    svg(p) {
+      const on = !!p.on;
+      return `
+        ${leg(-28, 0, -14, 0)}${leg(14, 0, 28, 0)}
+        <rect x="-16" y="-2" width="32" height="14" fill="#d8d3c2" stroke="#000" stroke-width="2.4"/>
+        <circle cx="-10" cy="5" r="3.2" fill="#fff" stroke="#000" stroke-width="1.6"/>
+        <circle cx="10" cy="5" r="3.2" fill="#fff" stroke="#000" stroke-width="1.6"/>
+        <g transform="rotate(${on ? 0 : -30} -10 5)">
+          <rect x="-11" y="1.5" width="27" height="5" fill="${on ? '#02c245' : '#ff5a4d'}" stroke="#000" stroke-width="1.8"/>
+        </g>
+        <text x="0" y="-13" text-anchor="middle" font-size="8.5" font-weight="800" fill="#333">${on ? '닫힘' : '열림'}</text>`;
+    },
+  },
+
+  lamp: {
+    type: 'lamp', name: '전구', group: '기본',
+    w: 56, h: 68,
+    pins: [
+      { id: '1', label: '1', x: -14, y: 30, dx: 0, dy: 1 },
+      { id: '2', label: '2', x: 14, y: 30, dx: 0, dy: 1 },
+    ],
+    defaults: {},
+    svg(p, s) {
+      const cur = Number(s.current || 0);
+      const glow = Math.min(1, cur / 0.03);
+      return `
+        ${leg(-14, 8, -14, 30)}${leg(14, 8, 14, 30)}
+        ${glow > 0.02 ? `<circle cx="0" cy="-8" r="${20 + 12 * glow}" fill="#ffe22e" opacity="${0.22 * glow}"/>` : ''}
+        <circle cx="0" cy="-8" r="16" fill="${glow > 0.02 ? '#fff2a8' : '#e8e2cf'}" stroke="#000" stroke-width="2.6"/>
+        <path d="M-9 -8l18 0M-6 -14l12 12M-6 -2l12 -12" stroke="#101010" stroke-width="1.6" opacity=".55"/>
+        <rect x="-9" y="6" width="18" height="6" fill="#c9ced6" stroke="#000" stroke-width="1.8"/>
+        <text x="0" y="46" text-anchor="middle" font-size="8" font-weight="800" fill="#333">${cur > 0.0002 ? n(cur * 1000) + ' mA' : '전구'}</text>`;
+    },
+  },
+
   led: {
     type: 'led', name: 'LED', group: '기본',
     w: 34, h: 56,
@@ -158,6 +224,29 @@ export const PARTS = {
     },
   },
 
+  soil: {
+    type: 'soil', name: '토양수분 센서', group: '센서',
+    w: 66, h: 82,
+    pins: [
+      { id: 'VCC', label: 'VCC', x: -18, y: 34, dx: 0, dy: 1 },
+      { id: 'AOUT', label: 'AOUT', x: 0, y: 34, dx: 0, dy: 1 },
+      { id: 'GND', label: 'GND', x: 18, y: 34, dx: 0, dy: 1 },
+    ],
+    defaults: { moisture: 40 },
+    controls: [{ key: 'moisture', label: '수분', type: 'range', min: 0, max: 100, step: 1 }],
+    svg(p) {
+      const m = Number(p.moisture ?? 40);
+      return `
+        ${[-18, 0, 18].map((x) => leg(x, 10, x, 34)).join('')}
+        <rect x="-24" y="-26" width="48" height="36" fill="#1f6f4f" stroke="#000" stroke-width="2.6"/>
+        <circle cx="-10" cy="-10" r="4" fill="#c9ced6" stroke="#000" stroke-width="1.6"/>
+        <circle cx="10" cy="-10" r="4" fill="#c9ced6" stroke="#000" stroke-width="1.6"/>
+        <rect x="-20" y="-32" width="40" height="7" fill="#0f8a72" stroke="#000" stroke-width="1.6"/>
+        <text x="0" y="-37" text-anchor="middle" font-size="8" font-weight="800" fill="#333">토양수분</text>
+        <text x="0" y="26" text-anchor="middle" font-size="8" font-weight="700" fill="#f4efe1">${m}%</text>`;
+    },
+  },
+
   ldr: {
     type: 'ldr', name: '조도 센서', group: '센서',
     w: 64, h: 32,
@@ -268,7 +357,7 @@ export const PARTS = {
   },
 };
 
-export const PART_LIST = ['led', 'resistor', 'button', 'pot', 'ldr', 'hcsr04', 'dht', 'buzzer', 'servo', 'lcd', 'oled'];
+export const PART_LIST = ['battery', 'switch', 'lamp', 'led', 'resistor', 'button', 'pot', 'ldr', 'soil', 'hcsr04', 'dht', 'buzzer', 'servo', 'lcd', 'oled'];
 
 export function partDef(type) { return PARTS[type]; }
 export { partName };
@@ -280,5 +369,7 @@ export function partTitle(part) {
   const props = part.props || {};
   if (part.type === 'led') return 'LED ' + (LED_COLORS[props.color]?.name || '');
   if (part.type === 'resistor') return '저항 ' + (props.value ?? 220) + 'Ω';
+  if (part.type === 'battery') return '건전지 ' + Number(props.voltage ?? 3) + 'V';
+  if (part.type === 'switch') return '스위치 (' + (props.on ? '닫힘' : '열림') + ')';
   return def.name;
 }

@@ -9,7 +9,10 @@ import {
   newCircuit, addPart, removePart, addWire, removeWire, switchBoard, serialize, deserialize, partById,
 } from './circuit.js';
 import { Canvas } from './canvas.js';
-import { Sim, circuitWarnings } from './sim.js';
+import { Sim, circuitWarnings, analyzeCircuit, partStateFromAnalysis, LAMP_R } from './sim.js';
+import { View3D } from './view3d.js';
+import { schematicSVG } from './schematic.js';
+import { LESSONS, lessonById, lessonIndex, PART_ROLE } from './lessons.js';
 import { Runner } from './lang/eval.js';
 import { generate, emptyProgram } from './blocks.js';
 import { BlocksUI } from './blocks-ui.js';
@@ -36,6 +39,12 @@ const state = {
   real: null,
   history: [],
   user: null,
+  mode: 'free',        // 'lesson' | 'free'
+  view: '2d',          // '3d' | '2d'
+  lessonId: null,
+  lessonVariant: 0,
+  lessonTab: 'overview',
+  lessonPins: null,    // 레슨에서 미리 켜 둔 핀 상태
 };
 
 /* ── 오디오(부저) ─────────────────────────────────────── */
@@ -122,7 +131,8 @@ function toast(msg, warn = false) {
 /* ── 캔버스 ───────────────────────────────────────────── */
 const canvas = new Canvas($('canvas'), {
   getCircuit: () => state.circuit,
-  getState: () => (state.sim ? (part) => state.sim.partState(part) : null),
+  getState: () => partStateNow,
+  getAnalysis: () => analysisNow(),
   getSelection: () => state.selected,
   onSelect: (sel) => { state.selected = sel; renderPartPanel(); },
   onBeforeEdit: () => pushHistory(),
@@ -138,12 +148,120 @@ const canvas = new Canvas($('canvas'), {
     hint.textContent = text || '';
     hint.hidden = !text;
   },
-  onToggleButton: () => { afterEdit(); },
+  onToggleButton: (part) => { afterToggle(part); },
 });
+
+/* ── 3D 실험실 ────────────────────────────────────────── */
+const view3d = new View3D($('lab3d'), {
+  getCircuit: () => state.circuit,
+  getAnalysis: () => analysisNow(),
+  getState: (part) => partStateNow(part),
+  onSelect: (sel) => {
+    state.selected = sel;
+    canvas.sel = sel;
+    renderPartPanel();
+    canvas.render();
+  },
+  onToggle: (part) => togglePart(part),
+});
+
+/* ── 회로 계산 캐시 ───────────────────────────────────── */
+let anCache = { key: '\u0000', an: null };
+function circuitSig() {
+  const c = state.circuit;
+  if (!c) return '';
+  let s = c.board + '#';
+  for (const p of c.parts) {
+    const pr = p.props || {};
+    s += p.id + ':' + p.type + ':' + pr.on + ',' + pr.pressed + ',' + pr.voltage + ',' + pr.value + ',' + pr.color + ';';
+  }
+  for (const w of c.wires) s += w.from.part + w.from.pin + '>' + w.to.part + w.to.pin + ';';
+  if (state.lessonPins) for (const [k, v] of state.lessonPins) s += k + v.mode + v.value;
+  return s;
+}
+
+function analysisNow() {
+  if (state.sim) return state.sim.analysis();
+  const key = circuitSig();
+  if (anCache.key !== key) anCache = { key, an: analyzeCircuit(state.circuit, state.lessonPins) };
+  return anCache.an;
+}
+
+function partStateNow(part) {
+  if (state.sim) return state.sim.partState(part);
+  return partStateFromAnalysis(part, analysisNow());
+}
+
+function togglePart(part) {
+  if (!part) return;
+  if (part.type === 'switch') part.props.on = !part.props.on;
+  else if (part.type === 'button') part.props.pressed = !part.props.pressed;
+  else return;
+  afterToggle(part);
+}
+
+function afterToggle(part) {
+  if (state.sim) state.sim.ver++;
+  canvas.render();
+  if (view3d.ok) view3d.markDirty();
+  if (part) { state.selected = { kind: 'part', id: part.id }; renderPartPanel(); }
+  autosave();
+  if (state.mode === 'lesson') renderLessonPanel();
+}
+
+/* ── 보기(3D/2D)·모드(레슨/자유) ──────────────── */
+function setView(v, opts = {}) {
+  if (v === '3d' && !view3d.ok) {
+    v = '2d';
+    if (!opts.silent) toast('이 브라우저에서는 3D(WebGL)를 쓸 수 없어 2D 배선으로 보여 드려요', true);
+  }
+  state.view = v;
+  $('lab3d').hidden = v !== '3d';
+  $('canvas').hidden = v === '3d';
+  $('canvas-tools').hidden = v === '3d';
+  $('lab3d-tools').hidden = v !== '3d';
+  for (const b of document.querySelectorAll('[data-view]')) {
+    const on = b.getAttribute('data-view') === v;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  if (v === '3d') view3d.resume();
+  else { view3d.pause(); canvas.render(); }
+}
+
+function applyModeUI() {
+  const lesson = state.mode === 'lesson';
+  document.body.classList.toggle('lesson-mode', lesson);
+  $('lesson-bar').hidden = !lesson;
+  $('lesson-panel').hidden = !lesson;
+  $('code-tabs').hidden = lesson;
+  $('palette').hidden = lesson;
+  if (lesson) { $('code-panel').hidden = true; $('blocks-panel').hidden = true; }
+  for (const b of document.querySelectorAll('[data-mode]')) {
+    const on = b.getAttribute('data-mode') === state.mode;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+}
+
+function setMode(mode) {
+  if (state.mode === mode) return;
+  state.mode = mode;
+  applyModeUI();
+  if (mode === 'lesson') {
+    loadLesson(state.lessonId || LESSONS[0].id, state.lessonVariant || 0);
+    setView('3d', { silent: true });
+  } else {
+    setTab(state.tab);
+    renderAll();
+    toast('자유 설계 모드 — 부품을 넣고 코드를 고쳐 보세요');
+  }
+}
 
 /* ── 상태 반영 ────────────────────────────────────────── */
 let saveTimer = null;
 function autosave() {
+  if (state.mode === 'lesson') return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     local.set('project', projectPayload(state.name));
@@ -170,6 +288,9 @@ function applyProject(p, silent = false) {
   state.name = p.name || '';
   state.selected = null;
   state.history = [];
+  state.lessonPins = null;
+  state.lessonId = null;
+  anCache = { key: '\u0000', an: null };
   if (!silent) { renderAll(); autosave(); }
 }
 
@@ -196,7 +317,7 @@ function renderAll() {
   state.board = state.circuit.board;
   const board = boardDef(state.board);
   $('editor').value = state.code;
-  $('board-badge').textContent = board.name;
+  $('board-badge').textContent = state.circuit.parts.some((p) => p.type === 'board') ? board.name : '건전지 회로';
   for (const btn of document.querySelectorAll('[data-board]')) {
     const on = btn.getAttribute('data-board') === state.board;
     btn.classList.toggle('on', on);
@@ -208,12 +329,16 @@ function renderAll() {
   blocksUI.render();
   renderPartPanel();
   updateRunUI();
+  if (state.mode === 'lesson') { renderLessonBar(); renderLessonPanel(); }
+  if (view3d.ok) view3d.markDirty();
 }
 
 function afterEdit() {
   state.circuit.presetId = null;
   autosave();
   canvas.render();
+  if (view3d.ok) view3d.markDirty();
+  if (state.mode === 'lesson') renderLessonPanel();
 }
 
 function pushHistory() {
@@ -286,16 +411,180 @@ function renderPartPanel() {
   host.oninput = (e) => {
     const key = e.target.dataset.prop;
     if (!key) return;
-    part.props[key] = e.target.tagName === 'SELECT' ? e.target.value : Number(e.target.value);
+    if (e.target.tagName === 'SELECT') {
+      const v = e.target.value;
+      part.props[key] = v === 'true' ? true : v === 'false' ? false : v;
+    } else {
+      part.props[key] = Number(e.target.value);
+    }
     const out = e.target.closest('label')?.querySelector('output');
     if (out) out.textContent = part.props[key];
     const title = host.querySelector('b');
     if (title) title.textContent = partTitle(part);
     if (state.sim) state.sim.ver++;
     canvas.render();
+    if (view3d.ok) view3d.markDirty();
+    if (state.mode === 'lesson') renderLessonPanel();
     autosave();
   };
   host.onchange = host.oninput;
+}
+
+/* ── 기초 수업(레슨) ──────────────────────────────────── */
+function loadLesson(id, variant = 0) {
+  const l = lessonById(id);
+  if (!l) return;
+  stop();
+  const v = l.variants?.[variant] || null;
+  const built = (v ? v.build : l.build)();
+  state.circuit = built.circuit;
+  state.board = state.circuit.board;
+  state.program = built.program || emptyProgram();
+  state.codeSource = 'blocks';
+  state.code = generate(state.program, boardDef(state.board));
+  state.lessonPins = built.pins || null;
+  state.lessonId = id;
+  state.lessonVariant = variant;
+  state.selected = null;
+  state.history = [];
+  state.sim = null;
+  anCache = { key: '\u0000', an: null };
+  canvas.sel = null;
+  renderAll();
+}
+
+function renderLessonBar() {
+  const host = $('lb-chips');
+  host.innerHTML = LESSONS.map((l) => `<button type="button" class="lb-chip${l.id === state.lessonId ? ' on' : ''}" data-lesson="${l.id}" aria-pressed="${l.id === state.lessonId}"><b>${l.num}</b><span>${l.short}</span></button>`).join('');
+  const l = lessonById(state.lessonId);
+  $('lb-now').textContent = l ? '레슨 ' + l.num + ' · ' + l.title : '';
+}
+
+function nowText(an) {
+  if (!an?.closed) return '지금: 회로가 열려 있어 전류가 흐르지 않아요 — 길을 닫아 보세요.';
+  return '지금: 회로가 닫혔어요 · ' + currentText(an) + ' · 전압 ' + an.voltage.toFixed(1) + ' V · 합성 저항 ' + Math.round(an.totalR) + ' Ω';
+}
+
+function currentText(an) {
+  const total = ((an.totalI || an.current || 0) * 1000);
+  if (an.paths && an.paths.length > 1) return '전류 가지마다 ' + (an.current * 1000).toFixed(1) + ' mA · 전체 ' + total.toFixed(1) + ' mA';
+  return '전류 ' + total.toFixed(1) + ' mA';
+}
+
+function schematicControls() {
+  const bat = state.circuit.parts.find((p) => p.type === 'battery');
+  const res = state.circuit.parts.find((p) => p.type === 'resistor');
+  let html = '<div class="sch-controls">';
+  if (bat) {
+    const vol = Number(bat.props.voltage) || 3;
+    html += `<label class="sch-ctl"><span>전압</span><output>${vol.toFixed(1)} V</output><input type="range" min="1.5" max="9" step="0.5" value="${vol}" data-sch-volt="${escapeHtml(bat.id)}" aria-label="건전지 전압"></label>`;
+  }
+  if (res) {
+    html += `<label class="sch-ctl"><span>저항</span><select data-sch-res="${escapeHtml(res.id)}" aria-label="저항 값">`;
+    for (const vv of [220, 330, 1000, 10000]) {
+      html += `<option value="${vv}"${Number(res.props.value) === vv ? ' selected' : ''}>${vv >= 1000 ? vv / 1000 + ' kΩ' : vv + ' Ω'}</option>`;
+    }
+    html += '</select></label>';
+  }
+  html += '</div>';
+  html += '<p class="sch-note">회로도 안의 스위치·버튼을 누르면 3D·2D 화면이 함께 바뀝니다.</p>';
+  return html;
+}
+
+function formulaHTML(an) {
+  const bat = state.circuit.parts.find((p) => p.type === 'battery');
+  const V = an?.closed ? an.voltage : (bat ? Number(bat.props.voltage) || 3 : 0);
+  const R = an?.totalR || 0;
+  const I = an?.closed ? (an.totalI || an.current) : 0;
+  const vf = an?.vf || 0;
+  const mA = I * 1000;
+  const out = [];
+  out.push(`<h3>지금 회로의 수식</h3>`);
+  out.push(`<div class="fx-grid">
+    <div class="fx-card v"><b>V</b><span>${V.toFixed(1)} V</span><small>전압</small></div>
+    <div class="fx-card r"><b>R</b><span>${an?.closed ? Math.round(R) + ' Ω' : '—'}</span><small>합성 저항</small></div>
+    <div class="fx-card i"><b>I</b><span>${mA.toFixed(1)} mA</span><small>${an?.paths && an.paths.length > 1 ? '전체 전류' : '전류'}</small></div>
+  </div>`);
+  if (an?.closed && an.paths && an.paths.length > 1) {
+    out.push(`<p class="fx-line dim">길이 ${an.paths.length}개(병렬)라 각 길의 전류는 ${(an.current * 1000).toFixed(1)} mA, 전체는 ${mA.toFixed(1)} mA 입니다.</p>`);
+  }
+  if (!an?.closed) {
+    out.push(`<p class="fx-line">회로가 열려 있어 전류가 흐르지 않습니다 → <b>I = 0 mA</b></p>`);
+    out.push(`<p class="fx-line dim">스위치·버튼을 닫으면 계산이 나타납니다.</p>`);
+  } else {
+    if (vf > 0) {
+      out.push(`<p class="fx-line">LED는 문턱 전압 V<sub>f</sub> = ${vf.toFixed(1)} V 를 먼저 쓰고, 남은 전압이 저항에 걸립니다.<br><b>I = (V − V<sub>f</sub>) / R = (${V.toFixed(1)} − ${vf.toFixed(1)}) / ${Math.round(R)} Ω = ${mA.toFixed(1)} mA</b></p>`);
+    } else {
+      out.push(`<p class="fx-line">옴의 법칙 <b>V = I × R</b> 을 전류로 풀면<br><b>I = V / R = ${V.toFixed(1)} V / ${Math.round(R)} Ω = ${I.toFixed(4)} A = ${mA.toFixed(1)} mA</b></p>`);
+      out.push(`<p class="fx-line dim">전압을 두 배로 올리면 전류도 두 배가 되고, 저항을 두 배로 올리면 전류는 절반이 됩니다.</p>`);
+    }
+    const rows = (an.elements || []).filter((e) => e.type !== 'switch' && e.type !== 'button').map((e) => {
+      const st = an.el.get(e.id);
+      const part = partById(state.circuit, e.id);
+      const drop = st ? st.I * st.R + (st.vf || 0) : 0;
+      return `<tr><td>${escapeHtml(part ? partTitle(part) : e.type)}</td><td>${st ? Math.round(st.R) + ' Ω' : '—'}</td><td>${st ? (st.I * 1000).toFixed(1) + ' mA' : '0 mA'}</td><td>${drop.toFixed(2)} V</td></tr>`;
+    }).join('');
+    if (rows) out.push(`<table class="fx-table"><thead><tr><th>부품</th><th>저항</th><th>전류</th><th>전압 강하</th></tr></thead><tbody>${rows}</tbody></table>`);
+    const lamps = (an.elements || []).filter((e) => e.type === 'lamp');
+    if (lamps.length >= 2) {
+      if (an.paths.length <= 1) {
+        out.push(`<p class="fx-line">직렬 연결이에요. 저항이 그대로 더해집니다.<br><b>R = ${lamps.map(() => Math.round(LAMP_R)).join(' + ')} = ${Math.round(an.totalR)} Ω</b> → 전류가 작아져 전구가 어두워집니다.</p>`);
+      } else {
+        out.push(`<p class="fx-line">병렬 연결이에요. 길마다 전류가 따로 흐르고 전체는 그 합입니다.<br><b>I = ${an.paths.map((p) => (p.I * 1000).toFixed(1)).join(' mA + ')} mA = ${(an.totalI * 1000).toFixed(1)} mA</b> → 전구마다 같은 전압을 받습니다.</p>`);
+      }
+    }
+  }
+  if (an?.warnings?.length) out.push(`<ul class="fx-warn">${an.warnings.map((w) => `<li>⚠ ${escapeHtml(w)}</li>`).join('')}</ul>`);
+  return out.join('');
+}
+
+function renderLessonPanel() {
+  const l = lessonById(state.lessonId);
+  const host = $('lesson-body');
+  if (!l) { host.innerHTML = ''; return; }
+  const an = analysisNow();
+  const variants = l.variants || [];
+  const vi = Math.min(state.lessonVariant || 0, Math.max(0, variants.length - 1));
+  let html = '';
+  if (state.lessonTab === 'parts') {
+    const parts = state.circuit.parts.filter((p) => p.type !== 'board');
+    const board = state.circuit.parts.find((p) => p.type === 'board');
+    html = `<h3>이 회로에 쓰인 부품</h3><ul class="ls-parts">`
+      + parts.map((p) => `<li><b>${escapeHtml(partTitle(p))}</b><span>${PART_ROLE[p.type] || ''}</span></li>`).join('')
+      + (board ? `<li><b>${escapeHtml(boardDef(board.board).name)}</b><span>${PART_ROLE.board}</span></li>` : '')
+      + `</ul><p class="ls-tip">부품을 누르면 2D 화면에서 고르고 값을 바꿀 수 있어요.</p>`;
+  } else if (state.lessonTab === 'schematic') {
+    html = `<div class="sch-wrap">${schematicSVG(state.circuit, an)}</div>` + schematicControls();
+  } else if (state.lessonTab === 'formula') {
+    html = formulaHTML(an);
+  } else {
+    html = `<div class="ls-head"><span class="ls-num">레슨 ${l.num}</span><h2>${escapeHtml(l.title)}</h2></div>
+      <p class="ls-goal">${l.goal}</p>
+      ${variants.length ? `<div class="ls-variants">${variants.map((x, i) => `<button type="button" class="mini${i === vi ? ' on' : ''}" data-lesson-variant="${i}">${x.label}</button>`).join('')}</div>` : ''}
+      <div class="ls-now ${an.closed ? 'on' : 'off'}">${nowText(an)}</div>
+      <h3>지금 해 볼 것</h3>
+      <ol class="ls-steps">${l.steps.map((s) => `<li>${s}</li>`).join('')}</ol>
+      ${l.codeNote ? `<h3>이 회로의 코드</h3><pre class="ls-code">${escapeHtml(l.codeNote)}</pre>` : ''}
+      ${l.action ? `<div class="ls-actions"><button type="button" class="btn primary" data-lesson-action="${l.action.run}">${l.action.label}</button></div>` : ''}
+      <p class="ls-tip">3D 화면은 끌어서 돌리고, 스크롤(모바일은 두 손가락)로 확대합니다. 스위치·버튼은 3D에서 직접 누를 수 있어요.</p>`;
+  }
+  host.innerHTML = html;
+}
+
+function refreshSchematic() {
+  const wrap = $('lesson-body').querySelector('.sch-wrap');
+  if (wrap) wrap.innerHTML = schematicSVG(state.circuit, analysisNow());
+  canvas.render();
+  if (view3d.ok) view3d.markDirty();
+}
+
+function runLessonAction(kind) {
+  if (kind === 'free') { setMode('free'); return; }
+  if (kind === 'sonar') {
+    setMode('free');
+    loadPresetUI('sonar');
+    return;
+  }
 }
 
 /* ── 실행 ─────────────────────────────────────────────── */
@@ -350,7 +639,10 @@ async function run() {
   if (state.running) return;
   const board = boardDef(state.board);
   const code = state.code;
-  if (!code.trim()) { toast('코드가 비어 있어요'); return; }
+  if (!code.trim()) {
+    toast(state.mode === 'lesson' ? '이 레슨은 코드 없이 회로를 관찰해요 — 스위치나 버튼을 눌러 보세요' : '코드가 비어 있어요', true);
+    return;
+  }
   serialLog.innerHTML = '';
   serialCount = 0;
   serialPartial = null;
@@ -549,12 +841,16 @@ function loadPresetUI(id) {
   state.program = loaded.program;
   state.codeSource = 'blocks';
   state.sim = null;
+  state.lessonPins = null;
+  state.lessonId = null;
+  anCache = { key: '\u0000', an: null };
   syncCode();
   state.selected = null;
   state.history = [];
   renderAll();
   autosave();
-  $('preset-dialog').close();
+  const dlg = $('preset-dialog');
+  if (dlg.open) dlg.close();
   toast(presetById(id)?.name + ' 예제를 불러왔어요');
 }
 
@@ -658,8 +954,9 @@ const blocksUI = new BlocksUI($('blocks-body'), {
 /* ── 화면 탭 ──────────────────────────────────────────── */
 function setTab(tab) {
   state.tab = tab;
-  $('code-panel').hidden = tab !== 'code';
-  $('blocks-panel').hidden = tab !== 'blocks';
+  const lesson = state.mode === 'lesson';
+  $('code-panel').hidden = lesson || tab !== 'code';
+  $('blocks-panel').hidden = lesson || tab !== 'blocks';
   for (const b of document.querySelectorAll('[data-tab]')) {
     const on = b.getAttribute('data-tab') === tab;
     b.classList.toggle('on', on);
@@ -673,20 +970,104 @@ function bind() {
   for (const btn of document.querySelectorAll('[data-board]')) {
     btn.addEventListener('click', () => setBoard(btn.getAttribute('data-board')));
   }
+  for (const btn of document.querySelectorAll('[data-mode]')) {
+    btn.addEventListener('click', () => setMode(btn.getAttribute('data-mode')));
+  }
+  for (const btn of document.querySelectorAll('[data-view]')) {
+    btn.addEventListener('click', () => setView(btn.getAttribute('data-view')));
+  }
+  for (const btn of document.querySelectorAll('[data-cam]')) {
+    btn.addEventListener('click', () => {
+      const a = btn.getAttribute('data-cam');
+      if (a === 'rotL') view3d.orbit(1);
+      else if (a === 'rotR') view3d.orbit(-1);
+      else if (a === 'zoomIn') view3d.zoom(0.82);
+      else if (a === 'zoomOut') view3d.zoom(1.22);
+      else if (a === 'top') view3d.topView();
+      else if (a === 'reset') view3d.frameAll();
+    });
+  }
+  $('lesson-bar').addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-lesson]');
+    if (chip) { loadLesson(chip.getAttribute('data-lesson'), 0); return; }
+    const nav = e.target.closest('[data-lstep]');
+    if (!nav) return;
+    const dir = Number(nav.getAttribute('data-lstep'));
+    const idx = Math.max(0, lessonIndex(state.lessonId));
+    const next = LESSONS[Math.min(LESSONS.length - 1, Math.max(0, idx + dir))];
+    if (next) loadLesson(next.id, 0);
+  });
+  for (const b of document.querySelectorAll('[data-ltab]')) {
+    b.addEventListener('click', () => {
+      state.lessonTab = b.getAttribute('data-ltab');
+      for (const x of document.querySelectorAll('[data-ltab]')) {
+        const on = x === b;
+        x.classList.toggle('on', on);
+        x.setAttribute('aria-selected', on ? 'true' : 'false');
+      }
+      renderLessonPanel();
+    });
+  }
+  const lessonBody = $('lesson-body');
+  const schToggle = (el) => {
+    const part = partById(state.circuit, el.getAttribute('data-sch-switch'));
+    if (part) togglePart(part);
+  };
+  lessonBody.addEventListener('click', (e) => {
+    const sw = e.target.closest('[data-sch-switch]');
+    if (sw) { schToggle(sw); return; }
+    const vb = e.target.closest('[data-lesson-variant]');
+    if (vb) { loadLesson(state.lessonId, Number(vb.getAttribute('data-lesson-variant'))); return; }
+    const ac = e.target.closest('[data-lesson-action]');
+    if (ac) runLessonAction(ac.getAttribute('data-lesson-action'));
+  });
+  lessonBody.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const sw = e.target.closest('[data-sch-switch]');
+    if (!sw) return;
+    e.preventDefault();
+    schToggle(sw);
+  });
+  lessonBody.addEventListener('input', (e) => {
+    const volt = e.target.closest('[data-sch-volt]');
+    if (!volt) return;
+    const part = partById(state.circuit, volt.getAttribute('data-sch-volt'));
+    if (!part) return;
+    part.props.voltage = Number(volt.value);
+    const out = volt.closest('label')?.querySelector('output');
+    if (out) out.textContent = Number(volt.value).toFixed(1) + ' V';
+    refreshSchematic();
+    autosave();
+  });
+  lessonBody.addEventListener('change', (e) => {
+    const sel = e.target.closest('[data-sch-res]');
+    if (!sel) return;
+    const part = partById(state.circuit, sel.getAttribute('data-sch-res'));
+    if (!part) return;
+    part.props.value = Number(sel.value);
+    if (state.sim) state.sim.ver++;
+    refreshSchematic();
+    autosave();
+  });
   $('btn-new').addEventListener('click', () => {
     stop();
+    if (state.mode === 'lesson') setMode('free');
     state.circuit = newCircuit(state.board);
     state.program = emptyProgram();
     state.name = '';
     state.selected = null;
     state.history = [];
     state.codeSource = 'blocks';
+    state.lessonPins = null;
+    state.lessonId = null;
+    anCache = { key: '\u0000', an: null };
     syncCode();
     renderAll();
     autosave();
     toast('새 회로를 펼쳤어요');
   });
   $('btn-presets').addEventListener('click', () => {
+    if (state.mode === 'lesson') setMode('free');
     const list = $('preset-list');
     list.innerHTML = PRESETS.map((p) => `<button type="button" class="preset-card" data-preset="${p.id}">
       <span class="preset-art">${p.art}</span><b>${p.name}</b><span>${p.desc}</span></button>`).join('');
@@ -809,17 +1190,19 @@ function boot() {
   const saved = local.get('project', null);
   if (saved && saved.circuit) {
     applyProject(saved, true);
+    state.mode = 'free';
+    applyModeUI();
   } else {
-    const loaded = loadPreset('blink', 'uno');
-    state.circuit = loaded.circuit;
-    state.program = loaded.program;
-    state.codeSource = 'blocks';
-    syncCode();
+    state.mode = 'lesson';
+    state.lessonId = LESSONS[0].id;
+    applyModeUI();
+    loadLesson(LESSONS[0].id, 0);
   }
+  setView('3d', { silent: true });
   blocksUI.render();
   renderAll();
   serialStatus('대기');
-  appendSerial('별무리 전자 공학 디자이너 — 예제 회로로 시작해요. ▶ 를 누르면 시뮬레이션이 돌아갑니다.', 'sys');
+  appendSerial('별무리 전자 공학 디자이너 — 3D 실험실에서 회로를 바로 만져 볼 수 있어요.', 'sys');
 }
 
 boot();
