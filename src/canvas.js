@@ -105,7 +105,7 @@ export class Canvas {
     if (this.wireFrom && this.pointer) {
       const a = partById(c, this.wireFrom.part);
       const pa = a ? pinWorld(a, this.wireFrom.pin) : null;
-      if (pa) out.push(`<path d="M${n(pa.x)} ${n(pa.y)}L${n(this.pointer.x)} ${n(this.pointer.y)}" stroke="#0abbee" stroke-width="2.4" stroke-dasharray="6 5" fill="none"/>`);
+      if (pa) out.push(`<path class="wire-preview" pointer-events="none" d="M${n(pa.x)} ${n(pa.y)}L${n(this.pointer.x)} ${n(this.pointer.y)}" stroke="#0abbee" stroke-width="2.4" stroke-dasharray="6 5" fill="none"/>`);
     }
     this.svg.innerHTML = out.join('');
     this.svg.classList.toggle('wiring', !!this.wireFrom);
@@ -173,8 +173,7 @@ export class Canvas {
 
   up(e) {
     if (this.wireFrom) {
-      const under = document.elementFromPoint(e.clientX, e.clientY);
-      const pinEl = under?.closest?.('[data-pin]');
+      const pinEl = pinAt(e.clientX, e.clientY);
       if (pinEl) {
         const part = pinEl.getAttribute('data-part');
         const pin = pinEl.getAttribute('data-pin');
@@ -219,6 +218,18 @@ export class Canvas {
     this.opts.onSelect?.(sel);
     this.render();
   }
+}
+
+// 손을 뗀 자리에 있는 핀 — 위에 걸린 다른 요소(전선 등)를 건너뛰고 찾는다
+export function pinAt(x, y) {
+  const els = typeof document.elementsFromPoint === 'function'
+    ? document.elementsFromPoint(x, y)
+    : [document.elementFromPoint(x, y)];
+  for (const el of els) {
+    const pin = el?.closest?.('[data-pin]');
+    if (pin) return pin;
+  }
+  return null;
 }
 
 export function wirePath(a, b) {

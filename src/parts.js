@@ -77,7 +77,7 @@ export const PARTS = {
     ],
     defaults: {},
     svg(p, s) {
-      const pressed = !!s.pressed;
+      const pressed = s.pressed != null ? !!s.pressed : !!p.pressed;
       return `
         ${leg(-16, 10, -16, 26)}${leg(16, 10, 16, 26)}
         <rect x="-24" y="-14" width="48" height="26" fill="#d8d3c2" stroke="#000" stroke-width="2.6"/>
