@@ -277,7 +277,8 @@ export { partName };
 export function partTitle(part) {
   const def = PARTS[part.type];
   if (!def) return part.type;
-  if (part.type === 'led') return 'LED ' + (LED_COLORS[part.color]?.name || '');
-  if (part.type === 'resistor') return '저항 ' + part.value + 'Ω';
+  const props = part.props || {};
+  if (part.type === 'led') return 'LED ' + (LED_COLORS[props.color]?.name || '');
+  if (part.type === 'resistor') return '저항 ' + (props.value ?? 220) + 'Ω';
   return def.name;
 }

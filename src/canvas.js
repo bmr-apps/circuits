@@ -87,7 +87,7 @@ export class Canvas {
       const ps = st ? st(part) : {};
       const sel = this.sel?.kind === 'part' && this.sel.id === part.id;
       const w = def.w || 60, h = def.h || 60;
-      const inner = isBoard ? def.svg(part, ps) : def.svg(part, ps);
+      const inner = isBoard ? def.svg(part, ps) : def.svg(part.props || {}, ps);
       const pinDots = pinsOf(part).map((pin) => {
         const active = this.wireFrom && this.wireFrom.part === part.id && this.wireFrom.pin === pin.id;
         return `<circle class="pin-tip${active ? ' on' : ''}" data-part="${esc(part.id)}" data-pin="${esc(pin.id)}" cx="${n(pin.x)}" cy="${n(pin.y)}" r="4.6" fill="#fff" stroke="#000" stroke-width="1.8"/>
