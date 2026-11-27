@@ -92,8 +92,8 @@ export class BlocksUI {
       for (const part of extra) parts.push(this.partHtml(part, b));
     }
     const sel = this.sel === b.id ? ' sel' : '';
-    const body = b.body ? `<div class="blk-body" data-slot="body:${b.id}">${b.body.map((x) => this.block(x)).join('')}</div>` : '';
-    const alt = b.alt ? `<div class="blk-body-label">아니면</div><div class="blk-body" data-slot="alt:${b.id}">${b.alt.map((x) => this.block(x)).join('')}</div>` : '';
+    const body = def.body ? `<div class="blk-body" data-slot="body:${b.id}">${(b.body || []).map((x) => this.block(x)).join('')}</div>` : '';
+    const alt = def.alt ? `<div class="blk-body-label">아니면</div><div class="blk-body" data-slot="alt:${b.id}">${(b.alt || []).map((x) => this.block(x)).join('')}</div>` : '';
     return `<div class="blk${sel}" data-block="${b.id}" data-kind="${esc(def.kind || 'control')}">
       <span class="grip" data-grip title="끌어서 옮기기">⠿</span>
       <span class="blk-txt">${parts.join(' ')}</span>

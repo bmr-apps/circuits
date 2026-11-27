@@ -13,7 +13,7 @@ import { Sim, circuitWarnings } from './sim.js';
 import { Runner } from './lang/eval.js';
 import { generate, emptyProgram } from './blocks.js';
 import { BlocksUI } from './blocks-ui.js';
-import { PRESETS, loadPreset } from './presets.js';
+import { PRESETS, loadPreset, presetById } from './presets.js';
 import { SerialLink, FirmataDevice, MicroPythonBoard, serialSupported } from './realboard.js';
 import * as projects from './projects.js';
 import { local } from './store.js';
@@ -96,6 +96,7 @@ function appendSerial(text, kind = 'out') {
   const parts = raw.split('\n');
   for (let i = 0; i < parts.length; i++) {
     if (!serialPartial) {
+      if (parts[i] === '' && i === parts.length - 1) break;
       serialPartial = document.createElement('div');
       if (cls) serialPartial.className = cls;
       pushSerialLine(serialPartial);
@@ -288,6 +289,8 @@ function renderPartPanel() {
     part.props[key] = e.target.tagName === 'SELECT' ? e.target.value : Number(e.target.value);
     const out = e.target.closest('label')?.querySelector('output');
     if (out) out.textContent = part.props[key];
+    const title = host.querySelector('b');
+    if (title) title.textContent = partTitle(part);
     if (state.sim) state.sim.ver++;
     canvas.render();
     autosave();
@@ -425,7 +428,7 @@ async function runReal(board, code) {
 
 function stopSimOnly() {
   if (state.runner) state.runner.stop();
-  if (state.sim) { state.sim.tick(); }
+  if (state.sim) { state.sim.noTone(); state.sim.tick(); }
   audio.stop();
 }
 

@@ -176,7 +176,14 @@ export class Canvas {
       const under = document.elementFromPoint(e.clientX, e.clientY);
       const pinEl = under?.closest?.('[data-pin]');
       if (pinEl) {
-        this.finishWire(pinEl.getAttribute('data-part'), pinEl.getAttribute('data-pin'));
+        const part = pinEl.getAttribute('data-part');
+        const pin = pinEl.getAttribute('data-pin');
+        if (part === this.wireFrom.part && pin === this.wireFrom.pin) {
+          // 같은 핀에서 손을 뗐다 — 클릭으로 첫 핀을 고른 것으로 보고 다음 핀을 기다린다
+          this.render();
+          return;
+        }
+        this.finishWire(part, pin);
         return;
       }
       this.wireFrom = null;
