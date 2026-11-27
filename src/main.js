@@ -217,7 +217,9 @@ function setView(v, opts = {}) {
   }
   state.view = v;
   $('lab3d').hidden = v !== '3d';
-  $('canvas').hidden = v === '3d';
+  const svgEl = $('canvas');
+  if (v === '3d') svgEl.setAttribute('hidden', '');
+  else svgEl.removeAttribute('hidden');
   $('canvas-tools').hidden = v === '3d';
   $('lab3d-tools').hidden = v !== '3d';
   for (const b of document.querySelectorAll('[data-view]')) {

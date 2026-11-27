@@ -567,13 +567,13 @@ body.lesson-mode .stage { height: calc(100dvh - var(--head-h) - var(--tool-h) - 
 .sch-sym.hot { stroke: #e8590c; stroke-width: 3; }
 .sch-dot { fill: #101010; }
 .sch-box { fill: #fff; stroke: #101010; stroke-width: 2.4; }
-.sch-name { font-size: 11px; font-weight: 800; fill: #101010; }
-.sch-val { font-size: 11px; font-weight: 700; fill: #0f8a72; }
-.sch-plus { font-size: 13px; font-weight: 900; fill: #e0342b; }
-.sch-flow { font-size: 11.5px; font-weight: 800; fill: #0f8a72; }
+.sch-name { font-size: 14.5px; font-weight: 800; fill: #101010; }
+.sch-val { font-size: 13px; font-weight: 700; fill: #0f8a72; }
+.sch-plus { font-size: 15px; font-weight: 900; fill: #e0342b; }
+.sch-flow { font-size: 12.5px; font-weight: 800; fill: #0f8a72; }
 .sch-flow.off { fill: #a33; }
 .sch-arrow { fill: none; stroke: #0f8a72; stroke-width: 2; }
-.sch-empty { font-size: 12px; fill: #666; }
+.sch-empty { font-size: 14px; fill: #666; }
 .sch-hit { cursor: pointer; }
 .sch-hit:hover .sch-sym, .sch-hit:focus .sch-sym { stroke: var(--blue); }
 .sch-hit:focus { outline: none; }
@@ -613,4 +613,4 @@ body.lesson-mode .stage { height: calc(100dvh - var(--head-h) - var(--tool-h) - 
   .fx-grid { grid-template-columns: repeat(3, 1fr); gap: 4px; }
   .fx-card span { font-size: 13px; }
 }
-.sch-branch { font-size: 10px; font-weight: 800; fill: #a33; }
+.sch-branch { font-size: 11.5px; font-weight: 800; fill: #a33; }

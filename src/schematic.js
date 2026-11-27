@@ -67,7 +67,7 @@ function symbol(part, cx, y, an) {
         ? `<path class="sch-sym hot" d="M${cx - 16} ${y}H${cx + 16}"/>`
         : `<path class="sch-sym" d="M${cx - 16} ${y}L${cx + 18} ${y - 22}"/>`);
       g.push(name('스위치'));
-      g.push(val(on ? '닫힘 · 전류 흐름' : '열림 · 끊김'));
+      g.push(val(on ? '닫힘 · 흐름' : '열림 · 끊김'));
       break;
     }
     case 'button': {

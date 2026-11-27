@@ -441,21 +441,20 @@ export class View3D {
     fill.position.set(-9, 8, -8);
     this.scene.add(fill);
 
-    const bench = new THREE.Mesh(new THREE.PlaneGeometry(80, 54), mat(0xfaf6ea, { roughness: 1 }));
+    const bench = new THREE.Mesh(new THREE.PlaneGeometry(90, 60), mat(0xf1e9d6, { roughness: 1 }));
     bench.rotation.x = -Math.PI / 2;
     bench.position.y = 0;
     this.scene.add(bench);
-    const grid = new THREE.GridHelper(80, 80, 0xd6cdb6, 0xe6dec9);
+    const grid = new THREE.GridHelper(80, 80, 0xc9bda0, 0xdcd1b6);
     grid.position.y = 0.008;
     grid.material.transparent = true;
-    grid.material.opacity = 0.9;
+    grid.material.opacity = 0.85;
     this.scene.add(grid);
-    const rim = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(40, 0.02, 27)),
-      new THREE.LineBasicMaterial({ color: 0x101010 }),
-    );
-    rim.position.y = 0.02;
-    this.scene.add(rim);
+    const grid5 = new THREE.GridHelper(80, 16, 0xa89a78, 0xb3a686);
+    grid5.position.y = 0.012;
+    grid5.material.transparent = true;
+    grid5.material.opacity = 0.75;
+    this.scene.add(grid5);
 
     this.partGroup = new THREE.Group();
     this.wireGroup = new THREE.Group();
@@ -715,10 +714,14 @@ export class View3D {
     if (box3.isEmpty()) box3.set(new THREE.Vector3(-2, 0, -2), new THREE.Vector3(2, 0, 2));
     const center = box3.getCenter(new THREE.Vector3());
     const size = box3.getSize(new THREE.Vector3());
-    const span = Math.max(3, size.x, size.z);
-    const dist = Math.min(30, Math.max(6, span * 1.15 + 3.2));
-    this.controls.target.set(center.x, 0.6, center.z);
-    this.camera.position.set(center.x + dist * 0.16, dist * 0.72, center.z + dist * 0.9);
+    const aspect = this.camera.aspect > 0 ? this.camera.aspect : 1.6;
+    const tanV = Math.tan((this.camera.fov * Math.PI) / 360);
+    const tanH = tanV * aspect;
+    const needH = (size.x / 2 + 1.4) / tanH;
+    const needV = (size.z * 0.72 + 1.7) / tanV;
+    const dist = Math.min(30, Math.max(4.6, Math.max(needH, needV) * 1.08));
+    this.controls.target.set(center.x, 0.55, center.z);
+    this.camera.position.set(center.x + dist * 0.1, dist * 0.68, center.z + dist * 0.88);
     this.camera.lookAt(this.controls.target);
     this.controls.update();
   }
