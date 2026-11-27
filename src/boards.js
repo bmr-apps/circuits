@@ -96,8 +96,8 @@ function unoSvg() {
     <text x="103" y="-24" text-anchor="middle" fill="#333" font-size="9" font-weight="800">USB</text>
     <text x="150" y="70" text-anchor="end" fill="#eafff6" font-size="26" font-weight="900" letter-spacing="2">UNO</text>
     <text x="150" y="88" text-anchor="end" fill="#bdf0e2" font-size="10" font-weight="700">R3 · BMR</text>
-    <circle cx="-152" cy="-96" r="4" fill="#ff5a4d" stroke="#000" stroke-width="1.4" class="uno-led"/>
-    <text x="-142" y="-92" fill="#d6fff3" font-size="7.5" font-weight="700">L</text>
+    <circle cx="-176" cy="-121" r="4" fill="#ff5a4d" stroke="#000" stroke-width="1.4" class="uno-led"/>
+    <text x="-167" y="-118" fill="#d6fff3" font-size="7.5" font-weight="700">L</text>
     ${dTop.join('')}
     ${dBot.join('')}
   </g>`;
