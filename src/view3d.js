@@ -60,6 +60,39 @@ function pinPoint(part, pin) {
   return new THREE.Vector3(wx(part.x + lx), PIN_Y, wz(part.y + ly));
 }
 
+// 작업대용 모눈 천 — 1단위 모눈, 5단위마다 굵은 선
+function benchTexture(anisotropy) {
+  const S = 512, N = 10, cell = S / N;
+  const cv = document.createElement('canvas');
+  cv.width = S; cv.height = S;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#f6efdc';
+  g.fillRect(0, 0, S, S);
+  g.strokeStyle = '#ddd0ae';
+  g.lineWidth = 2;
+  for (let i = 1; i < N; i++) {
+    g.beginPath();
+    g.moveTo(i * cell, 0); g.lineTo(i * cell, S);
+    g.moveTo(0, i * cell); g.lineTo(S, i * cell);
+    g.stroke();
+  }
+  g.strokeStyle = '#bfae85';
+  g.lineWidth = 5;
+  for (const i of [0, 5, 10]) {
+    g.beginPath();
+    g.moveTo(i * cell, 0); g.lineTo(i * cell, S);
+    g.moveTo(0, i * cell); g.lineTo(S, i * cell);
+    g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(8, 6);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  if (anisotropy) tex.anisotropy = anisotropy;
+  return tex;
+}
+
 /* ── 글자 배지(스프라이트) ────────────────────────────── */
 function textTexture(text, size = 42) {
   const cv = document.createElement('canvas');
@@ -441,20 +474,14 @@ export class View3D {
     fill.position.set(-9, 8, -8);
     this.scene.add(fill);
 
-    const bench = new THREE.Mesh(new THREE.PlaneGeometry(90, 60), mat(0xf1e9d6, { roughness: 1 }));
+    const benchTex = benchTexture(this.renderer.capabilities.getMaxAnisotropy());
+    const bench = new THREE.Mesh(
+      new THREE.PlaneGeometry(80, 60),
+      new THREE.MeshStandardMaterial({ map: benchTex, color: 0xffffff, roughness: 1 }),
+    );
     bench.rotation.x = -Math.PI / 2;
     bench.position.y = 0;
     this.scene.add(bench);
-    const grid = new THREE.GridHelper(80, 80, 0xc9bda0, 0xdcd1b6);
-    grid.position.y = 0.008;
-    grid.material.transparent = true;
-    grid.material.opacity = 0.85;
-    this.scene.add(grid);
-    const grid5 = new THREE.GridHelper(80, 16, 0xa89a78, 0xb3a686);
-    grid5.position.y = 0.012;
-    grid5.material.transparent = true;
-    grid5.material.opacity = 0.75;
-    this.scene.add(grid5);
 
     this.partGroup = new THREE.Group();
     this.wireGroup = new THREE.Group();

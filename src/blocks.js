@@ -181,7 +181,7 @@ function cppExprValue(text, vars) {
 }
 
 function cppBranch(list, ind, ctx) {
-  if (!list.length) return ind + '// (비어 있음)\n';
+  if (!list.length) return '  '.repeat(ind) + '// (비어 있음)\n';
   return list.map((b) => cppBlock(b, ind, ctx)).join('');
 }
 
