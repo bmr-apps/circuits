@@ -178,10 +178,10 @@ export function schematicSVG(c, an) {
 
   // 흐르는 방향·요약
   if (an?.closed) {
-    const total = ((an.totalI || an.current) * 1000).toFixed(1);
+    const amps = (v) => { const m = (v || 0) * 1000; return m >= 1000 ? (v || 0).toFixed(2) + ' A' : m.toFixed(1) + ' mA'; };
     const cur = an.paths?.length > 1
-      ? `전류 가지마다 ${mA(an.current)} · 전체 ${total} mA`
-      : `전류 ${total} mA`;
+      ? `전류 가지마다 ${mA(an.current)} · 전체 ${amps(an.totalI || an.current)}`
+      : `전류 ${amps(an.totalI || an.current)}`;
     out.push(`<path class="sch-arrow" d="M${(L + R) / 2 - 8} ${B - 12}l16 0l-6 -6M${(L + R) / 2 + 8} ${B - 12}l-6 6"/>`);
     out.push(`<text class="sch-flow" x="${(L + R) / 2}" y="${B + 26}" text-anchor="middle">${cur} · 전압 ${(an.voltage || 0).toFixed(1)} V · 합성 저항 ${Math.round((an.vf > 0 ? an.totalR : an.Req) || 0)} Ω${more ? ` · 소자 ${more}개 더` : ''}</text>`);
   } else {

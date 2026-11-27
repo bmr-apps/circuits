@@ -467,6 +467,12 @@ function nowText(an) {
   return '지금: 회로가 닫혔어요 · ' + currentText(an) + ' · 전압 ' + an.voltage.toFixed(1) + ' V · 합성 저항 ' + Math.round(eqR(an)) + ' Ω';
 }
 
+// 전류 표시 — 1 A 가 넘으면 A 로
+function fmtI(a) {
+  const mA = (a || 0) * 1000;
+  return mA >= 1000 ? (a || 0).toFixed(2) + ' A' : mA.toFixed(1) + ' mA';
+}
+
 // 합성 저항 — LED 문턱 전압이 있으면 저항 성분만, 아니면 V/I 로 계산
 function eqR(an) {
   if (!an?.closed) return 0;
@@ -475,9 +481,8 @@ function eqR(an) {
 }
 
 function currentText(an) {
-  const total = ((an.totalI || an.current || 0) * 1000);
-  if (an.paths && an.paths.length > 1) return '전류 가지마다 ' + (an.current * 1000).toFixed(1) + ' mA · 전체 ' + total.toFixed(1) + ' mA';
-  return '전류 ' + total.toFixed(1) + ' mA';
+  if (an.paths && an.paths.length > 1) return '전류 가지마다 ' + fmtI(an.current) + ' · 전체 ' + fmtI(an.totalI || an.current);
+  return '전류 ' + fmtI(an.totalI || an.current);
 }
 
 function schematicControls() {
@@ -512,10 +517,10 @@ function formulaHTML(an) {
   out.push(`<div class="fx-grid">
     <div class="fx-card v"><b>V</b><span>${V.toFixed(1)} V</span><small>전압</small></div>
     <div class="fx-card r"><b>R</b><span>${an?.closed ? Math.round(R) + ' Ω' : '—'}</span><small>합성 저항</small></div>
-    <div class="fx-card i"><b>I</b><span>${mA.toFixed(1)} mA</span><small>${an?.paths && an.paths.length > 1 ? '전체 전류' : '전류'}</small></div>
+    <div class="fx-card i"><b>I</b><span>${fmtI(I)}</span><small>${an?.paths && an.paths.length > 1 ? '전체 전류' : '전류'}</small></div>
   </div>`);
   if (an?.closed && an.paths && an.paths.length > 1) {
-    out.push(`<p class="fx-line dim">길이 ${an.paths.length}개(병렬)라 각 길의 전류는 ${(an.current * 1000).toFixed(1)} mA, 전체는 ${mA.toFixed(1)} mA 입니다.</p>`);
+    out.push(`<p class="fx-line dim">길이 ${an.paths.length}개(병렬)라 각 길의 전류는 ${fmtI(an.current)}, 전체는 ${fmtI(I)} 입니다.</p>`);
   }
   if (!an?.closed) {
     out.push(`<p class="fx-line">회로가 열려 있어 전류가 흐르지 않습니다 → <b>I = 0 mA</b></p>`);
@@ -571,7 +576,8 @@ function renderLessonPanel() {
     html = `<div class="ls-head"><span class="ls-num">레슨 ${l.num}</span><h2>${escapeHtml(l.title)}</h2></div>
       <p class="ls-goal">${l.goal}</p>
       ${variants.length ? `<div class="ls-variants">${variants.map((x, i) => `<button type="button" class="mini${i === vi ? ' on' : ''}" data-lesson-variant="${i}">${x.label}</button>`).join('')}</div>` : ''}
-      <div class="ls-now ${an.closed ? 'on' : 'off'}">${nowText(an)}</div>
+      <div class="ls-now ${an.closed && !an.warnings?.length ? 'on' : an.closed ? 'warn' : 'off'}">${nowText(an)}</div>
+      ${an.warnings?.length ? `<ul class="fx-warn">${an.warnings.map((w) => `<li>⚠ ${escapeHtml(w)}</li>`).join('')}</ul>` : ''}
       <h3>지금 해 볼 것</h3>
       <ol class="ls-steps">${l.steps.map((s) => `<li>${s}</li>`).join('')}</ol>
       ${l.codeNote ? `<h3>이 회로의 코드</h3><pre class="ls-code">${escapeHtml(l.codeNote)}</pre>` : ''}

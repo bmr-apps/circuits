@@ -527,6 +527,7 @@ body.lesson-mode .stage { height: calc(100dvh - var(--head-h) - var(--tool-h) - 
 }
 .ls-now.on { background: #eafff0; border-color: #0a7a34; }
 .ls-now.off { background: #fff3ef; }
+.ls-now.warn { background: #fff0d6; border-color: #a3490c; }
 .lesson-body h3 { font-size: 12.5px; margin: 12px 0 6px; }
 .ls-steps { margin: 0 0 10px; padding-left: 18px; font-size: 12px; line-height: 1.5; }
 .ls-steps li { margin-bottom: 5px; }
