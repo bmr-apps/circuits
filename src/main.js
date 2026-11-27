@@ -464,7 +464,14 @@ function renderLessonBar() {
 
 function nowText(an) {
   if (!an?.closed) return '지금: 회로가 열려 있어 전류가 흐르지 않아요 — 길을 닫아 보세요.';
-  return '지금: 회로가 닫혔어요 · ' + currentText(an) + ' · 전압 ' + an.voltage.toFixed(1) + ' V · 합성 저항 ' + Math.round(an.totalR) + ' Ω';
+  return '지금: 회로가 닫혔어요 · ' + currentText(an) + ' · 전압 ' + an.voltage.toFixed(1) + ' V · 합성 저항 ' + Math.round(eqR(an)) + ' Ω';
+}
+
+// 합성 저항 — LED 문턱 전압이 있으면 저항 성분만, 아니면 V/I 로 계산
+function eqR(an) {
+  if (!an?.closed) return 0;
+  if (an.vf > 0) return an.totalR;
+  return an.totalI > 0 ? an.voltage / an.totalI : an.totalR;
 }
 
 function currentText(an) {
@@ -496,7 +503,7 @@ function schematicControls() {
 function formulaHTML(an) {
   const bat = state.circuit.parts.find((p) => p.type === 'battery');
   const V = an?.closed ? an.voltage : (bat ? Number(bat.props.voltage) || 3 : 0);
-  const R = an?.totalR || 0;
+  const R = eqR(an);
   const I = an?.closed ? (an.totalI || an.current) : 0;
   const vf = an?.vf || 0;
   const mA = I * 1000;
@@ -530,9 +537,10 @@ function formulaHTML(an) {
     const lamps = (an.elements || []).filter((e) => e.type === 'lamp');
     if (lamps.length >= 2) {
       if (an.paths.length <= 1) {
-        out.push(`<p class="fx-line">직렬 연결이에요. 저항이 그대로 더해집니다.<br><b>R = ${lamps.map(() => Math.round(LAMP_R)).join(' + ')} = ${Math.round(an.totalR)} Ω</b> → 전류가 작아져 전구가 어두워집니다.</p>`);
+        out.push(`<p class="fx-line">직렬 연결이에요. 저항이 그대로 더해집니다.<br><b>R = ${lamps.map(() => Math.round(LAMP_R)).join(' + ')} = ${Math.round(an.Req)} Ω</b> → 전류가 작아져 전구가 어두워집니다.</p>`);
       } else {
         out.push(`<p class="fx-line">병렬 연결이에요. 길마다 전류가 따로 흐르고 전체는 그 합입니다.<br><b>I = ${an.paths.map((p) => (p.I * 1000).toFixed(1)).join(' mA + ')} mA = ${(an.totalI * 1000).toFixed(1)} mA</b> → 전구마다 같은 전압을 받습니다.</p>`);
+        out.push(`<p class="fx-line dim">합성 저항은 1/R = ${an.paths.map(() => '1/' + Math.round(LAMP_R)).join(' + ')} 이라 ${Math.round(an.Req)} Ω 으로 줄어듭니다(작을수록 전류가 많이 흐릅니다).</p>`);
       }
     }
   }

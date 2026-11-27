@@ -151,6 +151,7 @@ export function analyzeCircuit(c, pinStates = null) {
   an.currentTotal = totalI;
   an.totalI = totalI;
   an.totalR = best.R;
+  an.Req = totalI > 0 ? best.src.v / totalI : best.R;
   an.vf = best.Vf;
   an.paths = found.map((p) => {
     let R = 0, Vf = 0;
