@@ -614,3 +614,12 @@ body.lesson-mode .stage { height: calc(100dvh - var(--head-h) - var(--tool-h) - 
   .fx-card span { font-size: 13px; }
 }
 .sch-branch { font-size: 11.5px; font-weight: 800; fill: #a33; }
+
+/* 모바일에서는 레슨 막대를 화면 아래에 붙여 둔다 */
+@media (max-width: 900px) {
+  .lesson-bar {
+    position: sticky; bottom: 0; z-index: 30;
+    background: #fff; border-top: 2px solid var(--line);
+    box-shadow: 0 -3px 0 rgba(16, 16, 16, .12);
+  }
+}

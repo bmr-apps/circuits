@@ -614,7 +614,7 @@ export class View3D {
       mid.y = 0.55 + Math.min(2.2, len * 0.1);
       const curve = new THREE.QuadraticBezierCurve3(pa, mid, pb);
       const tube = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 28, 0.065, 7, false),
+        new THREE.TubeGeometry(curve, 28, 0.05, 7, false),
         new THREE.MeshStandardMaterial({ color: new THREE.Color(w.color || '#111111'), roughness: 0.6 }),
       );
       this.wireGroup.add(tube);
@@ -745,9 +745,9 @@ export class View3D {
     const aspect = this.camera.aspect > 0 ? this.camera.aspect : 1.6;
     const tanV = Math.tan((this.camera.fov * Math.PI) / 360);
     const tanH = tanV * aspect;
-    const needH = (size.x / 2 + 1.8) / tanH;
-    const needV = (size.z / 2 + 2.2) / tanV;
-    const dist = Math.min(34, Math.max(5, Math.max(needH, needV) * 1.12));
+    const needH = (size.x / 2 + 1.3) / tanH;
+    const needV = (size.z / 2 + 1.5) / tanV;
+    const dist = Math.min(34, Math.max(4.5, Math.max(needH, needV) * 1.06));
     this.controls.target.set(center.x, 0.5, center.z);
     this.camera.position.set(center.x + dist * 0.06, dist * 0.86, center.z + dist * 0.78);
     this.camera.lookAt(this.controls.target);
