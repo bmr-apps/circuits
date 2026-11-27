@@ -567,8 +567,8 @@ body.lesson-mode .stage { height: calc(100dvh - var(--head-h) - var(--tool-h) - 
 .sch-sym.hot { stroke: #e8590c; stroke-width: 3; }
 .sch-dot { fill: #101010; }
 .sch-box { fill: #fff; stroke: #101010; stroke-width: 2.4; }
-.sch-name { font-size: 14.5px; font-weight: 800; fill: #101010; }
-.sch-val { font-size: 13px; font-weight: 700; fill: #0f8a72; }
+.sch-name { font-size: 16px; font-weight: 800; fill: #101010; }
+.sch-val { font-size: 14px; font-weight: 700; fill: #0f8a72; }
 .sch-plus { font-size: 15px; font-weight: 900; fill: #e0342b; }
 .sch-flow { font-size: 12.5px; font-weight: 800; fill: #0f8a72; }
 .sch-flow.off { fill: #a33; }
@@ -618,8 +618,10 @@ body.lesson-mode .stage { height: calc(100dvh - var(--head-h) - var(--tool-h) - 
 /* 모바일에서는 레슨 막대를 화면 아래에 붙여 둔다 */
 @media (max-width: 900px) {
   .lesson-bar {
-    position: sticky; bottom: 0; z-index: 30;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    flex-wrap: nowrap; height: var(--lesson-h); min-height: 0;
     background: #fff; border-top: 2px solid var(--line);
     box-shadow: 0 -3px 0 rgba(16, 16, 16, .12);
   }
+  body.lesson-mode { padding-bottom: calc(var(--lesson-h) + 6px); }
 }
