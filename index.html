@@ -3,31 +3,160 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>별무리 전자 공학 디자이너 · 준비 중 · BMR APPS</title>
-<meta name="description" content="별무리 전자 공학 디자이너 — 준비 중인 페이지입니다 (BMR APPS)">
-<meta name="theme-color" content="#0abbee">
+<title>별무리 전자 공학 디자이너 · BMR APPS</title>
+<meta name="description" content="별무리 전자 공학 디자이너 — 브라우저에서 회로를 꾸미고 아두이노·ESP32 코드를 바로 실행해 보는 수업용 전자 공학 실습실.">
+<meta name="theme-color" content="#ffdc1a">
+<meta name="color-scheme" content="light">
 <meta name="robots" content="noindex">
 <link rel="icon" href="https://psupfmarnyxontorftio.supabase.co/functions/v1/hub-favicon?slug=circuits">
 </head>
 <body>
-<!-- 준비 중 안내 페이지입니다. 앱을 만들면 이 파일(index.html)을 내 앱 화면으로 바꾸세요.
-     개발에 필요한 정보는 BMR APPS 허브의 '내 서비스 정보 → 개발 정보'와 저장소 README.md 에 있습니다. -->
+<a class="skip" href="#main">본문으로 바로 가기</a>
+
 <header class="top">
-  <a class="mark" href="https://apps.bmrschool.net/" aria-label="BMR APPS 메인 화면"><span>BMR</span><span>APPS</span></a>
+  <a class="mark" href="./" aria-label="별무리 전자 공학 디자이너 첫 화면">
+    <svg viewBox="0 0 48 48" role="img" aria-hidden="true" focusable="false">
+      <rect x="4" y="9" width="40" height="30" rx="0" fill="#0f8a72" stroke="#000" stroke-width="2.4"/>
+      <rect x="17" y="19" width="14" height="10" fill="#ffdc1a" stroke="#000" stroke-width="2"/>
+      <path d="M17 22H9M17 26H9M31 22h8M31 26h8M22 19V11M26 19V11M22 29v8M26 29v8" stroke="#000" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="9" cy="22" r="2" fill="#fff" stroke="#000" stroke-width="1.4"/>
+      <circle cx="39" cy="26" r="2" fill="#fff" stroke="#000" stroke-width="1.4"/>
+      <circle cx="22" cy="37" r="2" fill="#0abbee" stroke="#000" stroke-width="1.4"/>
+    </svg>
+  </a>
+  <div class="brand">
+    <b data-app-name>별무리 전자 공학 디자이너</b>
+    <small>회로 시뮬레이션 · 아두이노 / ESP32</small>
+  </div>
+  <div class="top-right">
+    <span class="who" id="who" hidden></span>
+    <button type="button" class="btn btn-google" id="login" data-action="login">
+      <span class="g" aria-hidden="true">G</span> 구글 로그인
+    </button>
+    <button type="button" class="btn ghost" id="logout" data-action="logout" hidden>로그아웃</button>
+  </div>
 </header>
-<main class="wrap">
-  <section class="hero">
-    <div class="copy">
-      <span class="eyebrow">준비 중</span>
-      <h1 data-app-name>별무리 전자 공학 디자이너</h1>
-      <p class="desc" data-app-desc hidden></p>
-      <p class="notice"><b>준비 중인 페이지입니다.</b> 곧 이 주소에서 서비스를 열 예정이에요.</p>
-      <a class="btn" href="https://apps.bmrschool.net/">BMR APPS 서비스 둘러보기</a>
+
+<div class="toolbar" role="toolbar" aria-label="회로 도구">
+  <div class="tb-group" role="group" aria-label="보드 고르기">
+    <span class="tb-label">보드</span>
+    <button type="button" class="chip on" data-board="uno" aria-pressed="true">Arduino Uno R3</button>
+    <button type="button" class="chip" data-board="esp32" aria-pressed="false">ESP32 DevKit</button>
+  </div>
+  <div class="tb-sep" aria-hidden="true"></div>
+  <div class="tb-group" role="group" aria-label="회로 관리">
+    <button type="button" class="btn" id="btn-new">새 회로</button>
+    <button type="button" class="btn" id="btn-presets">예제 <span aria-hidden="true">▾</span></button>
+    <button type="button" class="btn" id="btn-save">저장</button>
+    <button type="button" class="btn" id="btn-open">불러오기</button>
+  </div>
+  <div class="tb-spacer"></div>
+  <div class="tb-group" role="group" aria-label="실행">
+    <label class="tb-label" for="speed">속도</label>
+    <select id="speed" class="select">
+      <option value="1">1×</option>
+      <option value="2">2×</option>
+      <option value="4">4×</option>
+    </select>
+    <button type="button" class="btn primary" id="btn-run">▶ 시뮬레이션 실행</button>
+    <button type="button" class="btn danger" id="btn-stop" hidden>■ 정지</button>
+    <button type="button" class="btn real" id="btn-real">🔌 실제 보드 연결</button>
+  </div>
+</div>
+
+<main id="main" class="stage">
+  <section class="canvas-wrap" aria-label="회로 캔버스">
+    <div class="palette" id="palette" role="group" aria-label="부품 넣기"></div>
+    <div class="canvas-box">
+      <svg id="canvas" class="canvas" viewBox="0 0 1000 640" role="application" aria-label="회로 작업 공간" tabindex="0"></svg>
+      <div class="canvas-tools">
+        <button type="button" class="tool" id="tool-rotate" title="선택한 부품 돌리기 (R)" aria-label="부품 돌리기">⟳</button>
+        <button type="button" class="tool" id="tool-delete" title="선택한 것 지우기 (Delete)" aria-label="선택한 것 지우기">✕</button>
+        <button type="button" class="tool" id="tool-undo" title="되돌리기 (Ctrl+Z)" aria-label="되돌리기">↶</button>
+        <button type="button" class="tool" id="tool-fit" title="화면 맞추기" aria-label="화면 맞추기">⤢</button>
+      </div>
+      <div class="hint" id="hint" hidden></div>
+      <div class="board-badge" id="board-badge">Arduino Uno R3</div>
+      <div class="part-panel" id="part-panel" hidden></div>
     </div>
-    <div class="art" aria-hidden="true"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i><i class="e"></i><i class="f"></i></div>
+  </section>
+
+  <section class="side" aria-label="코드와 시리얼">
+    <div class="tabs" role="tablist" aria-label="코드 보기">
+      <button type="button" class="tab on" id="tab-code" role="tab" aria-selected="true" data-tab="code">코드</button>
+      <button type="button" class="tab" id="tab-blocks" role="tab" aria-selected="false" data-tab="blocks">블록</button>
+      <span class="tabs-note" id="tabs-note">블록으로 조립하면 코드가 자동으로 만들어져요</span>
+    </div>
+
+    <div class="panel code-panel" id="code-panel" role="tabpanel" aria-labelledby="tab-code">
+      <div class="code-head">
+        <span class="lang-chip" id="lang-chip">Arduino C++</span>
+        <span class="code-note" id="code-note"></span>
+        <button type="button" class="mini" id="btn-sync">블록에서 코드 만들기</button>
+      </div>
+      <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="코드 편집기"></textarea>
+    </div>
+
+    <div class="panel blocks-panel" id="blocks-panel" role="tabpanel" aria-labelledby="tab-blocks" hidden>
+      <div class="blocks-head">
+        <span class="lang-chip" id="blocks-lang">Arduino C++</span>
+        <span class="blocks-help">블록을 눌러 추가하고, 끌어서 옮겨요</span>
+      </div>
+      <div class="blocks-body" id="blocks-body"></div>
+    </div>
+
+    <section class="serial" aria-label="시리얼 모니터">
+      <div class="serial-head">
+        <b>시리얼 모니터</b>
+        <span class="serial-status" id="serial-status">대기</span>
+        <button type="button" class="mini" id="serial-clear">지우기</button>
+      </div>
+      <div class="serial-log" id="serial-log" role="log" aria-live="polite"></div>
+      <form class="serial-form" id="serial-form">
+        <input id="serial-input" class="input" placeholder="보드로 보낼 글자 (Enter)" aria-label="보드로 보낼 글자" autocomplete="off">
+        <button type="submit" class="mini strong">보내기</button>
+      </form>
+    </section>
   </section>
 </main>
-<footer class="foot">별무리 개발자들이 함께 만들고 나누는 공간 · <a href="https://apps.bmrschool.net/">BMR APPS</a></footer>
+
+<footer class="foot">
+  <span>별무리 전자 공학 디자이너 · <a href="https://apps.bmrschool.net/">BMR APPS</a></span>
+  <span class="foot-note">브라우저 안에서 회로를 그리고, 코드를 실행해 보세요.</span>
+</footer>
+
+<!-- 예제 회로 -->
+<dialog class="modal" id="preset-dialog" aria-labelledby="preset-title">
+  <div class="modal-head"><h2 id="preset-title">예제 회로</h2><button type="button" class="x" data-close aria-label="닫기">✕</button></div>
+  <p class="modal-desc">부품 배치와 코드가 준비된 회로를 불러옵니다. 지금 회로는 사라져요.</p>
+  <div class="preset-list" id="preset-list"></div>
+</dialog>
+
+<!-- 저장 -->
+<dialog class="modal" id="save-dialog" aria-labelledby="save-title">
+  <form id="save-form">
+    <div class="modal-head"><h2 id="save-title">회로 저장</h2><button type="button" class="x" data-close aria-label="닫기">✕</button></div>
+    <label class="field-label" for="save-name">이름</label>
+    <input class="input" id="save-name" maxlength="60" placeholder="예: 2학년 LED 경보기">
+    <p class="modal-desc" id="save-desc">이 브라우저에 저장됩니다. 구글 로그인하면 내 계정에도 저장돼 다른 기기에서 열 수 있어요.</p>
+    <div class="modal-actions"><button type="button" class="btn ghost" data-close>취소</button><button type="submit" class="btn primary">저장</button></div>
+  </form>
+</dialog>
+
+<!-- 불러오기 -->
+<dialog class="modal wide" id="open-dialog" aria-labelledby="open-title">
+  <div class="modal-head"><h2 id="open-title">저장한 회로</h2><button type="button" class="x" data-close aria-label="닫기">✕</button></div>
+  <div id="open-body"></div>
+</dialog>
+
+<!-- 안내 -->
+<dialog class="modal wide" id="guide-dialog" aria-labelledby="guide-title">
+  <div class="modal-head"><h2 id="guide-title">안내</h2><button type="button" class="x" data-close aria-label="닫기">✕</button></div>
+  <div id="guide-body"></div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>
